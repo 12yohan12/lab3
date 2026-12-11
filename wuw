@@ -1,0 +1,41 @@
+-- 1. Нарушение ссылочной целостности
+ALTER TABLE schedule DROP CONSTRAINT fk_schedule_group;
+
+INSERT INTO schedule (group_number, lab_number, discipline, weekday, lesson_number) 
+VALUES 
+    ('НЕСУЩ-999', '106', 'Философия', 'Четверг', 1),
+    ('ТЕСТ-000', '205', 'Экономика', 'Суббота', 2);
+
+INSERT INTO groups (group_number, max_students, faculty_code, curator) 
+VALUES ('ПУСТ-101', 20, 'ФИТ', 'Смирнов П.П.');
+
+
+-- 2. Левостороннее соединение (все группы, даже если их нет в расписании)
+SELECT g.*, s.lab_number, s.discipline, s.weekday, s.lesson_number
+FROM groups g
+LEFT JOIN schedule s ON g.group_number = s.group_number
+ORDER BY g.group_number;
+
+
+-- 3. Правостороннее соединение (всё расписание, даже для несуществующих групп)
+SELECT g.*, s.group_number AS schedule_group, s.lab_number, s.discipline, s.weekday, s.lesson_number
+FROM groups g
+RIGHT JOIN schedule s ON g.group_number = s.group_number
+ORDER BY s.group_number;
+
+
+-- 4. Поиск записей, нарушающих ссылочную целостность
+SELECT s.*
+FROM schedule s
+LEFT JOIN groups g ON s.group_number = g.group_number
+WHERE g.group_number IS NULL;
+
+
+-- 5. Очистка и восстановление ссылочной целостности
+DELETE FROM schedule WHERE group_number NOT IN (SELECT group_number FROM groups);
+DELETE FROM groups WHERE group_number = 'ПУСТ-101';
+
+ALTER TABLE schedule 
+ADD CONSTRAINT fk_schedule_group 
+FOREIGN KEY (group_number) REFERENCES groups (group_number) 
+ON UPDATE CASCADE ON DELETE CASCADE;
